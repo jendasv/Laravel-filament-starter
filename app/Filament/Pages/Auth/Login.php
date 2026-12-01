@@ -66,6 +66,7 @@ class Login extends BaseLogin
             return;
         }
 
+        request()->attributes->set('auth.email', $this->submittedEmail());
         event(new Lockout(request()));
 
         $user = User::query()->where('email', $this->submittedEmail())->first();

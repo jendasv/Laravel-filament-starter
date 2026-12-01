@@ -15,6 +15,8 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -33,6 +35,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     use HasRoles;
     use InteractsWithAppAuthentication;
     use InteractsWithAppAuthenticationRecovery;
+    use LogsActivity;
     use Notifiable;
 
     /** @var list<string> */
@@ -48,6 +51,30 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         'password',
         'remember_token',
     ];
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName('access')
+            ->logOnly(['name', 'email', 'is_active'])
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges();
+    }
+
+    protected static function booted(): void
+    {
+        // Secrets never go to the activity log, only the fact that they changed.
+        static::updated(function (User $user): void {
+            if ($user->wasChanged('password')) {
+                activity('access')->performedOn($user)->event('password_changed')->log('password changed');
+            }
+
+            if ($user->wasChanged('app_authentication_secret')) {
+                $state = $user->hasMfaEnabled() ? 'enabled' : 'disabled';
+                activity('access')->performedOn($user)->event("mfa_{$state}")->log("MFA {$state}");
+            }
+        });
+    }
 
     /**
      * Only active users with at least one role may enter the admin panel.
