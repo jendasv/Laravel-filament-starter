@@ -19,6 +19,17 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Spatie\Activitylog\Models\Activity;
+use Spatie\Health\Checks\Checks\BackupsCheck;
+use Spatie\Health\Checks\Checks\CacheCheck;
+use Spatie\Health\Checks\Checks\DatabaseCheck;
+use Spatie\Health\Checks\Checks\DebugModeCheck;
+use Spatie\Health\Checks\Checks\EnvironmentCheck;
+use Spatie\Health\Checks\Checks\HorizonCheck;
+use Spatie\Health\Checks\Checks\OptimizedAppCheck;
+use Spatie\Health\Checks\Checks\RedisCheck;
+use Spatie\Health\Checks\Checks\ScheduleCheck;
+use Spatie\Health\Checks\Checks\UsedDiskSpaceCheck;
+use Spatie\Health\Facades\Health;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -44,6 +55,8 @@ class AppServiceProvider extends ServiceProvider
             : Password::min(8));
 
         $this->configureAuthorization();
+
+        $this->configureHealthChecks($isProduction);
 
         RateLimiter::for('csp-reports', fn (Request $request): Limit => Limit::perMinute(30)->by((string) $request->ip()));
     }
@@ -76,5 +89,26 @@ class AppServiceProvider extends ServiceProvider
 
             return ! ($isSelfDelete || $isSuperAdminRoleChange);
         });
+    }
+
+    private function configureHealthChecks(bool $isProduction): void
+    {
+        Health::checks([
+            DatabaseCheck::new(),
+            RedisCheck::new(),
+            CacheCheck::new(),
+            UsedDiskSpaceCheck::new()
+                ->warnWhenUsedSpaceIsAbovePercentage(75)
+                ->failWhenUsedSpaceIsAbovePercentage(90),
+            ScheduleCheck::new()->heartbeatMaxAgeInMinutes(2),
+            HorizonCheck::new(),
+            BackupsCheck::new()
+                ->onDisk('backups')
+                ->locatedAt((string) config('backup.backup.name'))
+                ->youngestBackShouldHaveBeenMadeBefore(now()->subHours(26)),
+            DebugModeCheck::new()->if($isProduction),
+            EnvironmentCheck::new()->if($isProduction),
+            OptimizedAppCheck::new()->if($isProduction),
+        ]);
     }
 }

@@ -38,7 +38,8 @@ services:
 
     queue:
         <<: *app
-        command: php artisan queue:work --tries=3 --timeout=90
+        command: php artisan horizon
+        stop_signal: SIGTERM
         healthcheck:
             disable: true
 
