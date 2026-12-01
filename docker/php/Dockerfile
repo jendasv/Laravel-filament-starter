@@ -130,5 +130,8 @@ RUN set -eux; \
 
 USER www-data
 
+# Vendor was installed without scripts: discover packages and publish Filament / Livewire assets.
+RUN php artisan package:discover --ansi && php artisan filament:assets
+
 # Config/route/view caches need the runtime environment, run them on container start
 # (e.g. `php artisan optimize` in the deploy step).

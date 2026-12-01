@@ -30,3 +30,7 @@ Homestead.yaml
 Thumbs.db
 /storage/app/backups
 /.claude/settings.local.json
+/.composer-cache
+/.npm-cache
+/junit.xml
+/phpstan-report.json
